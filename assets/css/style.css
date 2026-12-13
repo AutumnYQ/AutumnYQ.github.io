@@ -197,6 +197,7 @@ nav {
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
+.exp-date { width: 132px; }   /* experience rows: a date range needs a wider column */
 .news-text { color: var(--text); line-height: 1.5; }
 .news-text strong { font-weight: 600; }
 .news-text a { color: var(--accent); }
@@ -289,6 +290,18 @@ nav {
   border-color: var(--accent);
   background: var(--accent-bg);
   text-decoration: none;
+}
+
+/* sub-heading inside the publications section (Preprints) */
+.pub-group-label {
+  font-size: .8rem;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: var(--text-2);
+  margin: 40px 0 20px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
 }
 
 /* view all pubs link */

@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Functional3D: Distilling Heterogeneous Functional Priors into 3D Generation</title>
+<meta name="description" content="Functional3D distills heterogeneous functional priors into a single image-to-3D generator through simulation feedback: containers that hold water, vessels that float upright, pipes that carry flow, everyday objects that stand, airplanes that lift, and vehicles with low drag.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Functional3D: Distilling Heterogeneous Functional Priors into 3D Generation">
+<meta property="og:description" content="Functional3D distills heterogeneous functional priors into a single image-to-3D generator through simulation feedback: containers that hold water, vessels that float upright, pipes that carry flow, everyday objects that stand, airplanes that lift, and vehicles with low drag.">
+<meta property="og:url" content="https://autumnyq.github.io/Functional3D/">
+<meta property="og:image" content="https://autumnyq.github.io/Functional3D/media/method_overview.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6fb5'/%3E%3Cpath d='M16 6 25 11v10l-9 5-9-5V11z M7 11l9 5 9-5 M16 16v10' fill='none' stroke='%23fff' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root {
+  /* one centred column of 1120px; text blocks keep a 74ch measure; every example is a row of input | TRELLIS | ours */
+  --paper: #f6f8fa; --plate: #ffffff; --ink: #14202b; --muted: #55657a; --rule: #d7dee5;
+  --water: #1f6fb5; --water-deep: #175a94; --ours: #0b7a5c; --base: #6a7682;
+  --display: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --body: system-ui, "Segoe UI", Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body { background: var(--paper); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.6; margin: 0; }
+img, video { max-width: 100%; }
+a { color: var(--water); }
+.wrap { max-width: 1120px; margin: 0 auto; padding-inline: 20px; padding-block: 0 56px; }
+
+/* title block */
+header.hero { text-align: center; padding-block: 64px 36px; border-bottom: 1px solid var(--rule); }
+header.hero h1 { font-family: var(--display); font-weight: 600; font-size: clamp(1.75rem, 4.3vw, 2.9rem); line-height: 1.12; letter-spacing: -0.01em;
+  margin: 0 auto 26px; max-width: 24em; text-wrap: balance; }
+.authors { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; margin: 0 auto 12px; padding: 0; list-style: none; max-width: 56em; font-size: 1.08rem; }
+.authors li { white-space: nowrap; }
+.authors a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--rule); }
+.authors a:hover, .authors a:focus-visible { color: var(--water); border-bottom-color: var(--water); outline: none; }
+sup { font-size: 0.68em; line-height: 0; margin-left: 1px; color: var(--muted); }
+.affiliations { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 24px; margin: 0 0 26px; padding: 0; list-style: none; color: var(--muted); font-size: 0.97rem; }
+.affiliations sup { margin: 0 2px 0 0; }
+.links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 12px; margin: 0; padding: 0; list-style: none; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border-radius: 999px; border: 1px solid var(--water); background: var(--water); color: #ffffff;
+  font-weight: 600; font-size: 0.98rem; line-height: 1.2; text-decoration: none; }
+.btn svg { width: 18px; height: 18px; flex: none; }
+a.btn:hover, a.btn:focus-visible { background: var(--water-deep); border-color: var(--water-deep); outline: none; }
+a.btn:focus-visible { box-shadow: 0 0 0 3px rgba(31, 111, 181, 0.3); }
+.btn.soon { background: transparent; color: var(--muted); border: 1px dashed #a9b5c1; cursor: default; }
+.btn.soon small { font-weight: 400; font-size: 0.86rem; }
+
+/* sections */
+section { padding-block: 52px 0; }
+h2 { font-family: var(--display); font-weight: 600; font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.15; margin: 0 0 14px; text-align: center; text-wrap: balance; }
+.kicker { font-family: var(--mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--water); margin: 0 0 6px; text-align: center; }
+.measure { max-width: 74ch; margin-inline: auto; }
+.abstract { margin-block: 0; text-align: left; hyphens: auto; }
+.lede { max-width: 68ch; margin: 0 auto 24px; color: var(--muted); text-align: center; text-wrap: pretty; }
+figure.method { margin: 6px 0 22px; background: var(--plate); border: 1px solid var(--rule); border-radius: 8px; padding: 14px; }
+.figure-scroll { overflow-x: auto; }
+.figure-scroll img { display: block; width: 100%; min-width: 660px; height: auto; }
+.method-text { margin-block: 0; }
+
+/* category tabs */
+.tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 8px; }
+.tabs button { font: inherit; font-size: 0.96rem; font-weight: 600; line-height: 1.2; color: var(--ink); background: var(--plate); border: 1px solid var(--rule); border-radius: 999px;
+  padding: 8px 16px; cursor: pointer; }
+.tabs button:hover { border-color: var(--water); color: var(--water); }
+.tabs button:focus-visible { outline: 3px solid rgba(31, 111, 181, 0.4); outline-offset: 2px; }
+.tabs button[aria-selected="true"] { background: var(--water); border-color: var(--water); color: #ffffff; }
+.noscript { text-align: center; color: var(--muted); font-size: 0.9rem; margin: 0 0 8px; }
+.panel:focus-visible { outline: 3px solid rgba(31, 111, 181, 0.4); outline-offset: 6px; border-radius: 6px; }
+.panel-title { text-align: center; color: var(--muted); font-size: 1rem; margin: 10px 0 20px; }
+.panel-title b { color: var(--ink); font-weight: 600; }
+
+/* example rows (input | TRELLIS | ours) */
+.rows { display: flex; flex-direction: column; gap: 18px; }
+.row { display: grid; grid-template-columns: minmax(120px, 0.52fr) minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: stretch; }
+.cell { background: var(--plate); border: 1px solid var(--rule); border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.cell.ours { border-color: var(--ours); box-shadow: inset 0 3px 0 var(--ours); }
+.cell .media { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: contain; background: #ffffff; }
+.cell.input .media { aspect-ratio: 1 / 1; object-fit: contain; background: #ebebeb; }
+.cap { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 9px 12px 10px; border-top: 1px solid var(--rule); font-size: 0.9rem; }
+.who { font-weight: 600; color: var(--base); }
+.cell.ours .who { color: var(--ours); }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 0.86rem; color: var(--ink); }
+.num span { color: var(--muted); }
+button.play { all: unset; cursor: pointer; display: block; position: relative; }
+button.play:focus-visible { outline: 3px solid var(--water); outline-offset: -3px; }
+
+/* printed objects */
+.real { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.real .cell .media { aspect-ratio: 16 / 9; object-fit: cover; background: #0c1116; }
+.real .cap { flex-direction: column; gap: 2px; }
+.real .cap b { font-weight: 600; }
+.real .cap small { color: var(--muted); font-size: 0.86rem; }
+
+footer.foot { margin-top: 64px; padding-top: 22px; border-top: 1px solid var(--rule); text-align: center; color: var(--muted); font-size: 0.9rem; }
+footer.foot p { margin: 0; }
+
+@media (max-width: 760px) {
+  header.hero { padding-block: 44px 30px; }
+  .row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .row .cell.input { grid-column: 1 / -1; flex-direction: row; align-items: center; }
+  .row .cell.input .media { width: 96px; flex: none; }
+  .row .cell.input .cap { border-top: 0; border-left: 1px solid var(--rule); flex: 1; align-self: stretch; align-items: center; }
+  .real { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 440px) {
+  .row { grid-template-columns: minmax(0, 1fr); }
+  .authors { font-size: 1rem; gap: 4px 16px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="hero">
+  <h1>Functional3D: Distilling Heterogeneous Functional Priors into 3D Generation</h1>
+  <ul class="authors" aria-label="Authors">
+    <li><a href="https://autumnyq.github.io/">Yuqiu Liu</a><sup>1</sup></li>
+    <li><a href="https://scholar.google.com/citations?user=-zPtvfsAAAAJ&amp;hl=en">Jialin Song</a><sup>1</sup></li>
+    <li><a href="https://scholar.google.com/citations?user=DVQjbr4AAAAJ&amp;hl=en">Rochishnu Chowdhury</a><sup>2</sup></li>
+    <li><a href="https://scholar.google.com/citations?user=ByxEbZEAAAAJ&amp;hl=en">Marissa Ramirez de Chanlatte</a><sup>2</sup></li>
+    <li><a href="https://www.sfu.ca/fas/computing/people/faculty/faculty-members/wuyang-chen.html">Wuyang Chen</a><sup>1</sup></li>
+    <li><a href="https://scholar.google.com/citations?user=oXfed6oAAAAJ&amp;hl=en">Daniel F Martin</a><sup>2,3</sup></li>
+    <li><a href="https://www.stat.berkeley.edu/~mmahoney/">Michael W. Mahoney</a><sup>3</sup></li>
+  </ul>
+  <ul class="affiliations" aria-label="Affiliations">
+    <li><sup>1</sup>Simon Fraser University</li>
+    <li><sup>2</sup>Lawrence Berkeley National Lab</li>
+    <li><sup>3</sup>University of California, Berkeley</li>
+  </ul>
+  <ul class="links" aria-label="Links">
+    <li><a class="btn" href=""><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 1.5h6l3 3v10h-9z M9.5 1.5v3h3 M5.5 8h5 M5.5 10.5h5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/></svg>Paper</a></li>
+    <li><a class="btn" href="https://github.com/delta-lab-ai/Functional3D"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" fill="currentColor"/></svg>Code</a></li>
+    <li><a class="btn" href="https://huggingface.co/delta-lab-ai/Functional3D"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12.025 1.13c-5.77 0-10.449 4.647-10.449 10.378 0 1.112.178 2.181.503 3.185.064-.222.203-.444.416-.577a.96.96 0 0 1 .524-.15c.293 0 .584.124.84.284.278.173.48.408.71.694.226.282.458.611.684.951v-.014c.017-.324.106-.622.264-.874s.403-.487.762-.543c.3-.047.596.06.787.203s.31.313.4.467c.15.257.212.468.233.542.01.026.653 1.552 1.657 2.54.616.605 1.01 1.223 1.082 1.912.055.537-.096 1.059-.38 1.572.637.121 1.294.187 1.967.187.657 0 1.298-.063 1.921-.178-.287-.517-.44-1.041-.384-1.581.07-.69.465-1.307 1.081-1.913 1.004-.987 1.647-2.513 1.657-2.539.021-.074.083-.285.233-.542.09-.154.208-.323.4-.467a1.08 1.08 0 0 1 .787-.203c.359.056.604.29.762.543s.247.55.265.874v.015c.225-.34.457-.67.683-.952.23-.286.432-.52.71-.694.257-.16.547-.284.84-.285a.97.97 0 0 1 .524.151c.228.143.373.388.43.625l.006.04a10.3 10.3 0 0 0 .534-3.273c0-5.731-4.678-10.378-10.449-10.378M8.327 6.583a1.5 1.5 0 0 1 .713.174 1.487 1.487 0 0 1 .617 2.013c-.183.343-.762-.214-1.102-.094-.38.134-.532.914-.917.71a1.487 1.487 0 0 1 .69-2.803m7.486 0a1.487 1.487 0 0 1 .689 2.803c-.385.204-.536-.576-.916-.71-.34-.12-.92.437-1.103.094a1.487 1.487 0 0 1 .617-2.013 1.5 1.5 0 0 1 .713-.174m-10.68 1.55a.96.96 0 1 1 0 1.921.96.96 0 0 1 0-1.92m13.838 0a.96.96 0 1 1 0 1.92.96.96 0 0 1 0-1.92M8.489 11.458c.588.01 1.965 1.157 3.572 1.164 1.607-.007 2.984-1.155 3.572-1.164.196-.003.305.12.305.454 0 .886-.424 2.328-1.563 3.202-.22-.756-1.396-1.366-1.63-1.32q-.011.001-.02.006l-.044.026-.01.008-.03.024q-.018.017-.035.036l-.032.04a1 1 0 0 0-.058.09l-.014.025q-.049.088-.11.19a1 1 0 0 1-.083.116 1.2 1.2 0 0 1-.173.18q-.035.029-.075.058a1.3 1.3 0 0 1-.251-.243 1 1 0 0 1-.076-.107c-.124-.193-.177-.363-.337-.444-.034-.016-.104-.008-.2.022q-.094.03-.216.087-.06.028-.125.063l-.13.074q-.067.04-.136.086a3 3 0 0 0-.135.096 3 3 0 0 0-.26.219 2 2 0 0 0-.12.121 2 2 0 0 0-.106.128l-.002.002a2 2 0 0 0-.09.132l-.001.001a1.2 1.2 0 0 0-.105.212q-.013.036-.024.073c-1.139-.875-1.563-2.317-1.563-3.203 0-.334.109-.457.305-.454m.836 10.354c.824-1.19.766-2.082-.365-3.194-1.13-1.112-1.789-2.738-1.789-2.738s-.246-.945-.806-.858-.97 1.499.202 2.362c1.173.864-.233 1.45-.685.64-.45-.812-1.683-2.896-2.322-3.295s-1.089-.175-.938.647 2.822 2.813 2.562 3.244-1.176-.506-1.176-.506-2.866-2.567-3.49-1.898.473 1.23 2.037 2.16c1.564.932 1.686 1.178 1.464 1.53s-3.675-2.511-4-1.297c-.323 1.214 3.524 1.567 3.287 2.405-.238.839-2.71-1.587-3.216-.642-.506.946 3.49 2.056 3.522 2.064 1.29.33 4.568 1.028 5.713-.624m5.349 0c-.824-1.19-.766-2.082.365-3.194 1.13-1.112 1.789-2.738 1.789-2.738s.246-.945.806-.858.97 1.499-.202 2.362c-1.173.864.233 1.45.685.64.451-.812 1.683-2.896 2.322-3.295s1.089-.175.938.647-2.822 2.813-2.562 3.244 1.176-.506 1.176-.506 2.866-2.567 3.49-1.898-.473 1.23-2.037 2.16c-1.564.932-1.686 1.178-1.464 1.53s3.675-2.511 4-1.297c.323 1.214-3.524 1.567-3.287 2.405.238.839 2.71-1.587 3.216-.642.506.946-3.49 2.056-3.522 2.064-1.29.33-4.568 1.028-5.713-.624" fill="currentColor"/></svg>Model</a></li>
+  </ul>
+</header>
+<main>
+<section id="abstract">
+<h2>Abstract</h2>
+<p class="abstract measure">Image-to-3D generators produce objects that look right but often fail at what they are for: a generated cup may be sealed at the top and fail to hold water, and an airplane may produce little lift. Previous methods consider only homogeneous simulation tests, mainly driven by gravity, with hand-crafted simulation configurations. We present <b>Functional3D</b>, a framework that distills <b>heterogeneous functional priors</b> into a single image-to-3D generator through simulation feedback that requires no manual setup. Specifically, we assign each object a target function and measure it in rigid-body, fluid, and aerodynamic simulations, and the 3D generator is jointly trained on objects with diverse functions. To scale up our framework, we design a pipeline based on a vision-language model (VLM) that automatically constructs functional simulation environments with object-specific configurations, and we stabilize training via a function-aware curriculum. On both held-out Objaverse-XL objects and real product photographs, Functional3D improves pretrained TRELLIS on all six functional priors while preserving the input geometry. For example, we reduce the tilt of floating vessels by 21% on Objaverse-XL, and improved functions consistently transfer to 3D-printed objects.</p>
+</section>
+<section id="method">
+<h2>Method</h2>
+<figure class="method"><div class="figure-scroll"><img src="media/method_overview.png" width="2700" height="1096" alt="Overview of Functional3D. An input image goes through TRELLIS with a trainable LoRA adapter, which produces several candidate geometries from different seeds. Automated simulation scenarios test each candidate for its functional prior: fluid containment of containers, hydrostatic stability of vessels, flow conductance of pipes, static stability of everyday objects, aerodynamic lift of airplanes, and aerodynamic drag and downforce of vehicles. The measured physical quantities become rewards for a flow-matching loss, next to a KL regularization loss toward the frozen pretrained TRELLIS. A curriculum makes the simulation conditions progressively harder."></div></figure>
+<p class="method-text measure">Functional3D fine-tunes TRELLIS through a LoRA adapter with feedback from physics simulation. For each input image the generator samples several candidate geometries. A VLM-based pipeline sets up an object-specific simulation of the object&rsquo;s functional prior, covering rigid-body, fluid, and aerodynamic tests, and the measured physical quantity is the reward of each candidate. The rewards weight a flow-matching loss, a KL regularization term toward the pretrained model preserves the input geometry, and a functional curriculum starts from easier simulation conditions and makes them progressively harder.</p>
+</section>
+<section id="results">
+<p class="kicker">Simulation</p>
+<h2>The same input image, tested in simulation</h2>
+<p class="lede">Each row shows an input image and the simulation of the shapes that pretrained TRELLIS and Functional3D (Ours) generate from it. Pick a functional prior to see its examples; click a clip to pause or resume it.</p>
+<div class="tabs" role="tablist" aria-label="Functional priors">
+  <button type="button" role="tab" id="tab-containers" data-cat="containers" aria-controls="panel-containers" aria-selected="true">Containers</button>
+  <button type="button" role="tab" id="tab-pipes" data-cat="pipes" aria-controls="panel-pipes" aria-selected="false" tabindex="-1">Pipes</button>
+  <button type="button" role="tab" id="tab-vessels" data-cat="vessels" aria-controls="panel-vessels" aria-selected="false" tabindex="-1">Vessels</button>
+  <button type="button" role="tab" id="tab-everyday-objects" data-cat="everyday-objects" aria-controls="panel-everyday-objects" aria-selected="false" tabindex="-1">Everyday objects</button>
+  <button type="button" role="tab" id="tab-airplanes" data-cat="airplanes" aria-controls="panel-airplanes" aria-selected="false" tabindex="-1">Airplanes</button>
+  <button type="button" role="tab" id="tab-vehicles" data-cat="vehicles" aria-controls="panel-vehicles" aria-selected="false" tabindex="-1">Vehicles</button>
+</div>
+<noscript><p class="noscript">Switching between the categories needs JavaScript.</p></noscript>
+<div class="panel" role="tabpanel" id="panel-containers" aria-labelledby="tab-containers" tabindex="0">
+<p class="panel-title"><b>Containers.</b> Hold water</p>
+<div class="rows">
+<div class="row" data-sync>
+<div class="cell input"><img class="media" src="media/containers_1_input.jpg" alt="Input image" loading="lazy"><div class="cap"><span class="who">Input</span><span class="num"><span>test object (rendered view)</span></span></div></div>
+<div class="cell trellis"><button class="play" type="button" aria-label="Play or pause: TRELLIS simulation"><video class="media" src="media/containers_1_trellis.mp4" poster="media/containers_1_trellis.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">TRELLIS</span><span class="num"><span>water retained</span> 4%</span></div></div>
+<div class="cell ours"><button class="play" type="button" aria-label="Play or pause: Ours simulation"><video class="media" src="media/containers_1_ours.mp4" poster="media/containers_1_ours.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">Ours</span><span class="num"><span>water retained</span> 99%</span></div></div>
+</div>
+<div class="row" data-sync>
+<div class="cell input"><img class="media" src="media/containers_2_input.jpg" alt="Input image" loading="lazy"><div class="cap"><span class="who">Input</span><span class="num"><span>test object (rendered view)</span></span></div></div>
+<div class="cell trellis"><button class="play" type="button" aria-label="Play or pause: TRELLIS simulation"><video class="media" src="media/containers_2_trellis.mp4" poster="media/containers_2_trellis.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">TRELLIS</span><span class="num"><span>water retained</span> 12%</span></div></div>
+<div class="cell ours"><button class="play" type="button" aria-label="Play or pause: Ours simulation"><video class="media" src="media/containers_2_ours.mp4" poster="media/containers_2_ours.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">Ours</span><span class="num"><span>water retained</span> 99%</span></div></div>
+</div>
+<div class="row" data-sync>
+<div class="cell input"><img class="media" src="media/containers_3_input.jpg" alt="Input image" loading="lazy"><div class="cap"><span class="who">Input</span><span class="num"><span>product photo</span></span></div></div>
+<div class="cell trellis"><button class="play" type="button" aria-label="Play or pause: TRELLIS simulation"><video class="media" src="media/containers_3_trellis.mp4" poster="media/containers_3_trellis.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">TRELLIS</span><span class="num"><span>water retained</span> 0%</span></div></div>
+<div class="cell ours"><button class="play" type="button" aria-label="Play or pause: Ours simulation"><video class="media" src="media/containers_3_ours.mp4" poster="media/containers_3_ours.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">Ours</span><span class="num"><span>water retained</span> 92%</span></div></div>
+</div>
+</div>
+</div>
+<div class="panel" role="tabpanel" id="panel-pipes" aria-labelledby="tab-pipes" tabindex="0" hidden>
+<template>
+<p class="panel-title"><b>Pipes.</b> Let water through</p>
+<div class="rows">
+<div class="row" data-sync>
+<div class="cell input"><img class="media" src="media/pipes_1_input.jpg" alt="Input image" loading="lazy"><div class="cap"><span class="who">Input</span><span class="num"><span>product photo</span></span></div></div>
+<div class="cell trellis"><button class="play" type="button" aria-label="Play or pause: TRELLIS simulation"><video class="media" src="media/pipes_1_trellis.mp4" poster="media/pipes_1_trellis.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">TRELLIS</span><span class="num"><span>water passing</span> 0%</span></div></div>
+<div class="cell ours"><button class="play" type="button" aria-label="Play or pause: Ours simulation"><video class="media" src="media/pipes_1_ours.mp4" poster="media/pipes_1_ours.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">Ours</span><span class="num"><span>water passing</span> 100%</span></div></div>
+</div>
+<div class="row" data-sync>
+<div class="cell input"><img class="media" src="media/pipes_2_input.jpg" alt="Input image" loading="lazy"><div class="cap"><span class="who">Input</span><span class="num"><span>product photo</span></span></div></div>
+<div class="cell trellis"><button class="play" type="button" aria-label="Play or pause: TRELLIS simulation"><video class="media" src="media/pipes_2_trellis.mp4" poster="media/pipes_2_trellis.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">TRELLIS</span><span class="num"><span>water passing</span> 0%</span></div></div>
+<div class="cell ours"><button class="play" type="button" aria-label="Play or pause: Ours simulation"><video class="media" src="media/pipes_2_ours.mp4" poster="media/pipes_2_ours.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">Ours</span><span class="num"><span>water passing</span> 100%</span></div></div>
+</div>
+<div class="row" data-sync>
+<div class="cell input"><img class="media" src="media/pipes_3_input.jpg" alt="Input image" loading="lazy"><div class="cap"><span class="who">Input</span><span class="num"><span>product photo</span></span></div></div>
+<div class="cell trellis"><button class="play" type="button" aria-label="Play or pause: TRELLIS simulation"><video class="media" src="media/pipes_3_trellis.mp4" poster="media/pipes_3_trellis.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">TRELLIS</span><span class="num"><span>water passing</span> 0%</span></div></div>
+<div class="cell ours"><button class="play" type="button" aria-label="Play or pause: Ours simulation"><video class="media" src="media/pipes_3_ours.mp4" poster="media/pipes_3_ours.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">Ours</span><span class="num"><span>water passing</span> 92%</span></div></div>
+</div>
+</div>
+</template>
+</div>
+<div class="panel" role="tabpanel" id="panel-vessels" aria-labelledby="tab-vessels" tabindex="0" hidden>
+<template>
+<p class="panel-title"><b>Vessels.</b> Stay upright on water</p>
+<div class="rows">
+<div class="row" data-sync>
+<div class="cell input"><img class="media" src="media/boats_1_input.jpg" alt="Input image" loading="lazy"><div class="cap"><span class="who">Input</span><span class="num"><span>test object (rendered view)</span></span></div></div>
+<div class="cell trellis"><button class="play" type="button" aria-label="Play or pause: TRELLIS simulation"><video class="media" src="media/boats_1_trellis.mp4" poster="media/boats_1_trellis.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">TRELLIS</span><span class="num"><span>final tilt</span> 178°</span></div></div>
+<div class="cell ours"><button class="play" type="button" aria-label="Play or pause: Ours simulation"><video class="media" src="media/boats_1_ours.mp4" poster="media/boats_1_ours.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">Ours</span><span class="num"><span>final tilt</span> 7°</span></div></div>
+</div>
+<div class="row" data-sync>
+<div class="cell input"><img class="media" src="media/boats_2_input.jpg" alt="Input image" loading="lazy"><div class="cap"><span class="who">Input</span><span class="num"><span>product photo</span></span></div></div>
+<div class="cell trellis"><button class="play" type="button" aria-label="Play or pause: TRELLIS simulation"><video class="media" src="media/boats_2_trellis.mp4" poster="media/boats_2_trellis.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">TRELLIS</span><span class="num"><span>final tilt</span> 180°</span></div></div>
+<div class="cell ours"><button class="play" type="button" aria-label="Play or pause: Ours simulation"><video class="media" src="media/boats_2_ours.mp4" poster="media/boats_2_ours.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">Ours</span><span class="num"><span>final tilt</span> 6°</span></div></div>
+</div>
+<div class="row" data-sync>
+<div class="cell input"><img class="media" src="media/boats_3_input.jpg" alt="Input image" loading="lazy"><div class="cap"><span class="who">Input</span><span class="num"><span>product photo</span></span></div></div>
+<div class="cell trellis"><button class="play" type="button" aria-label="Play or pause: TRELLIS simulation"><video class="media" src="media/boats_3_trellis.mp4" poster="media/boats_3_trellis.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">TRELLIS</span><span class="num"><span>final tilt</span> 173°</span></div></div>
+<div class="cell ours"><button class="play" type="button" aria-label="Play or pause: Ours simulation"><video class="media" src="media/boats_3_ours.mp4" poster="media/boats_3_ours.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">Ours</span><span class="num"><span>final tilt</span> 3°</span></div></div>
+</div>
+</div>
+</template>
+</div>
+<div class="panel" role="tabpanel" id="panel-everyday-objects" aria-labelledby="tab-everyday-objects" tabindex="0" hidden>
+<template>
+<p class="panel-title"><b>Everyday objects.</b> Recover from a tilted drop</p>
+<div class="rows">
+<div class="row" data-sync>
+<div class="cell input"><img class="media" src="media/furniture_1_input.jpg" alt="Input image" loading="lazy"><div class="cap"><span class="who">Input</span><span class="num"><span>test object (rendered view)</span></span></div></div>
+<div class="cell trellis"><button class="play" type="button" aria-label="Play or pause: TRELLIS simulation"><video class="media" src="media/furniture_1_trellis.mp4" poster="media/furniture_1_trellis.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">TRELLIS</span><span class="num"><span>final tilt</span> 86°</span></div></div>
+<div class="cell ours"><button class="play" type="button" aria-label="Play or pause: Ours simulation"><video class="media" src="media/furniture_1_ours.mp4" poster="media/furniture_1_ours.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">Ours</span><span class="num"><span>final tilt</span> 1°</span></div></div>
+</div>
+<div class="row" data-sync>
+<div class="cell input"><img class="media" src="media/furniture_2_input.jpg" alt="Input image" loading="lazy"><div class="cap"><span class="who">Input</span><span class="num"><span>test object (rendered view)</span></span></div></div>
+<div class="cell trellis"><button class="play" type="button" aria-label="Play or pause: TRELLIS simulation"><video class="media" src="media/furniture_2_trellis.mp4" poster="media/furniture_2_trellis.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">TRELLIS</span><span class="num"><span>final tilt</span> 87°</span></div></div>
+<div class="cell ours"><button class="play" type="button" aria-label="Play or pause: Ours simulation"><video class="media" src="media/furniture_2_ours.mp4" poster="media/furniture_2_ours.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">Ours</span><span class="num"><span>final tilt</span> 0°</span></div></div>
+</div>
+<div class="row" data-sync>
+<div class="cell input"><img class="media" src="media/furniture_3_input.jpg" alt="Input image" loading="lazy"><div class="cap"><span class="who">Input</span><span class="num"><span>product photo</span></span></div></div>
+<div class="cell trellis"><button class="play" type="button" aria-label="Play or pause: TRELLIS simulation"><video class="media" src="media/furniture_3_trellis.mp4" poster="media/furniture_3_trellis.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">TRELLIS</span><span class="num"><span>final tilt</span> 90°</span></div></div>
+<div class="cell ours"><button class="play" type="button" aria-label="Play or pause: Ours simulation"><video class="media" src="media/furniture_3_ours.mp4" poster="media/furniture_3_ours.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">Ours</span><span class="num"><span>final tilt</span> 0°</span></div></div>
+</div>
+</div>
+</template>
+</div>
+<div class="panel" role="tabpanel" id="panel-airplanes" aria-labelledby="tab-airplanes" tabindex="0" hidden>
+<template>
+<p class="panel-title"><b>Airplanes.</b> Generate lift</p>
+<div class="rows">
+<div class="row" data-sync>
+<div class="cell input"><img class="media" src="media/aircraft_1_input.jpg" alt="Input image" loading="lazy"><div class="cap"><span class="who">Input</span><span class="num"><span>product photo</span></span></div></div>
+<div class="cell trellis"><button class="play" type="button" aria-label="Play or pause: TRELLIS simulation"><video class="media" src="media/aircraft_1_trellis.mp4" poster="media/aircraft_1_trellis.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">TRELLIS</span><span class="num"><span>C_L / C_D</span> +0.049 / 0.15</span></div></div>
+<div class="cell ours"><button class="play" type="button" aria-label="Play or pause: Ours simulation"><video class="media" src="media/aircraft_1_ours.mp4" poster="media/aircraft_1_ours.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">Ours</span><span class="num"><span>C_L / C_D</span> +0.107 / 0.15</span></div></div>
+</div>
+<div class="row" data-sync>
+<div class="cell input"><img class="media" src="media/aircraft_2_input.jpg" alt="Input image" loading="lazy"><div class="cap"><span class="who">Input</span><span class="num"><span>test object (rendered view)</span></span></div></div>
+<div class="cell trellis"><button class="play" type="button" aria-label="Play or pause: TRELLIS simulation"><video class="media" src="media/aircraft_2_trellis.mp4" poster="media/aircraft_2_trellis.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">TRELLIS</span><span class="num"><span>C_L / C_D</span> +0.062 / 0.19</span></div></div>
+<div class="cell ours"><button class="play" type="button" aria-label="Play or pause: Ours simulation"><video class="media" src="media/aircraft_2_ours.mp4" poster="media/aircraft_2_ours.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">Ours</span><span class="num"><span>C_L / C_D</span> +0.091 / 0.20</span></div></div>
+</div>
+<div class="row" data-sync>
+<div class="cell input"><img class="media" src="media/aircraft_3_input.jpg" alt="Input image" loading="lazy"><div class="cap"><span class="who">Input</span><span class="num"><span>test object (rendered view)</span></span></div></div>
+<div class="cell trellis"><button class="play" type="button" aria-label="Play or pause: TRELLIS simulation"><video class="media" src="media/aircraft_3_trellis.mp4" poster="media/aircraft_3_trellis.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">TRELLIS</span><span class="num"><span>C_L / C_D</span> +0.048 / 0.18</span></div></div>
+<div class="cell ours"><button class="play" type="button" aria-label="Play or pause: Ours simulation"><video class="media" src="media/aircraft_3_ours.mp4" poster="media/aircraft_3_ours.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">Ours</span><span class="num"><span>C_L / C_D</span> +0.069 / 0.20</span></div></div>
+</div>
+</div>
+</template>
+</div>
+<div class="panel" role="tabpanel" id="panel-vehicles" aria-labelledby="tab-vehicles" tabindex="0" hidden>
+<template>
+<p class="panel-title"><b>Vehicles.</b> Low drag, more downforce</p>
+<div class="rows">
+<div class="row" data-sync>
+<div class="cell input"><img class="media" src="media/cars_1_input.jpg" alt="Input image" loading="lazy"><div class="cap"><span class="who">Input</span><span class="num"><span>test object (rendered view)</span></span></div></div>
+<div class="cell trellis"><button class="play" type="button" aria-label="Play or pause: TRELLIS simulation"><video class="media" src="media/cars_1_trellis.mp4" poster="media/cars_1_trellis.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">TRELLIS</span><span class="num"><span>C_L / C_D</span> -0.175 / 0.76</span></div></div>
+<div class="cell ours"><button class="play" type="button" aria-label="Play or pause: Ours simulation"><video class="media" src="media/cars_1_ours.mp4" poster="media/cars_1_ours.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">Ours</span><span class="num"><span>C_L / C_D</span> -0.283 / 0.83</span></div></div>
+</div>
+<div class="row" data-sync>
+<div class="cell input"><img class="media" src="media/cars_2_input.jpg" alt="Input image" loading="lazy"><div class="cap"><span class="who">Input</span><span class="num"><span>test object (rendered view)</span></span></div></div>
+<div class="cell trellis"><button class="play" type="button" aria-label="Play or pause: TRELLIS simulation"><video class="media" src="media/cars_2_trellis.mp4" poster="media/cars_2_trellis.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">TRELLIS</span><span class="num"><span>C_L / C_D</span> -0.128 / 0.65</span></div></div>
+<div class="cell ours"><button class="play" type="button" aria-label="Play or pause: Ours simulation"><video class="media" src="media/cars_2_ours.mp4" poster="media/cars_2_ours.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">Ours</span><span class="num"><span>C_L / C_D</span> -0.229 / 0.60</span></div></div>
+</div>
+<div class="row" data-sync>
+<div class="cell input"><img class="media" src="media/cars_3_input.jpg" alt="Input image" loading="lazy"><div class="cap"><span class="who">Input</span><span class="num"><span>product photo</span></span></div></div>
+<div class="cell trellis"><button class="play" type="button" aria-label="Play or pause: TRELLIS simulation"><video class="media" src="media/cars_3_trellis.mp4" poster="media/cars_3_trellis.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">TRELLIS</span><span class="num"><span>C_L / C_D</span> -0.083 / 0.67</span></div></div>
+<div class="cell ours"><button class="play" type="button" aria-label="Play or pause: Ours simulation"><video class="media" src="media/cars_3_ours.mp4" poster="media/cars_3_ours.jpg" muted playsinline preload="none"></video></button><div class="cap"><span class="who">Ours</span><span class="num"><span>C_L / C_D</span> -0.154 / 0.69</span></div></div>
+</div>
+</div>
+</template>
+</div>
+</section>
+<section id="printed">
+<p class="kicker">Printed objects</p>
+<h2>The same comparison with 3D prints</h2>
+<p class="lede">Shapes from both models were printed and tested by hand: water poured through pipes, hulls set on water, benches dropped onto the floor, cups, and airplanes on a scale in the airflow of a hair dryer.</p>
+<div class="real">
+<div class="cell" data-sync><button class="play" type="button" aria-label="Play or pause: Pipes, TRELLIS"><video class="media" src="media/real_pipe_trellis.mp4" poster="media/real_pipe_trellis.jpg" muted playsinline preload="none"></video></button><div class="cap"><b>Pipes: TRELLIS</b><small>Water is poured into the printed pipe. Ours carries it to the outlet; the TRELLIS print is blocked and overflows at the inlet.</small></div></div>
+<div class="cell ours" data-sync><button class="play" type="button" aria-label="Play or pause: Pipes, Ours"><video class="media" src="media/real_pipe_ours.mp4" poster="media/real_pipe_ours.jpg" muted playsinline preload="none"></video></button><div class="cap"><b>Pipes: Ours</b><small>Water is poured into the printed pipe. Ours carries it to the outlet; the TRELLIS print is blocked and overflows at the inlet.</small></div></div>
+<div class="cell" data-sync><button class="play" type="button" aria-label="Play or pause: Vessels"><video class="media" src="media/real_boats.mp4" poster="media/real_boats.jpg" muted playsinline preload="none"></video></button><div class="cap"><b>Vessels</b><small>Both printed hulls are set on water. The TRELLIS hull (left) rolls over; ours stays upright.</small></div></div>
+<div class="cell" data-sync><button class="play" type="button" aria-label="Play or pause: Everyday objects"><video class="media" src="media/real_benches.mp4" poster="media/real_benches.jpg" muted playsinline preload="none"></video></button><div class="cap"><b>Everyday objects</b><small>Both printed benches are dropped together from the same height. The TRELLIS bench (left) lands on its back; ours stays standing.</small></div></div>
+<div class="cell"><img class="media" src="media/real_cups.jpg" alt="Two printed cups" loading="lazy"><div class="cap"><b>Containers</b><small>Printed cups from the same input image. Ours (left) has a deep cavity; the TRELLIS cup (right) is shallow.</small></div></div>
+<div class="cell" data-sync><button class="play" type="button" aria-label="Play or pause: Airplanes"><video class="media" src="media/real_planes.mp4" poster="media/real_planes.jpg" muted playsinline preload="none"></video></button><div class="cap"><b>Airplanes</b><small>Each printed airplane sits on a kitchen scale, held by a thread, in the airflow of a hair dryer. At rest both read 11 g. In the airflow the TRELLIS print (left) still reads a positive weight of 3 to 6 g; ours (right) reads −6 to −9 g.</small></div></div>
+</div>
+</section>
+</main>
+<footer class="foot"><p>Functional3D &middot; <a href="https://github.com/delta-lab-ai/Functional3D">Code</a> &middot; <a href="https://huggingface.co/delta-lab-ai/Functional3D">Model</a></p></footer>
+</div>
+<script>
+(function () {
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function start(group) { group.querySelectorAll('video').forEach(function (v) { var p = v.play(); if (p && p.catch) p.catch(function () {}); }); }
+  function stop(group) { group.querySelectorAll('video').forEach(function (v) { v.pause(); }); }
+  // clips play only while their row is on screen; a hidden category is never on screen
+  var seen = ('IntersectionObserver' in window) ? new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) {
+      if (e.isIntersecting && !e.target.dataset.paused) start(e.target); else stop(e.target);
+    });
+  }, { threshold: 0.35 }) : null;
+  function wire(root) {
+    Array.prototype.slice.call(root.querySelectorAll('[data-sync]')).forEach(function (group) {
+      if (group.dataset.wired) return;
+      group.dataset.wired = '1';
+      var videos = Array.prototype.slice.call(group.querySelectorAll('video'));
+      group.dataset.paused = reduce ? '1' : '';
+      videos.forEach(function (v) {
+        v.addEventListener('ended', function () {                 // both clips of a pair restart together
+          if (videos.every(function (o) { return o.ended || o.paused; })) {
+            videos.forEach(function (o) { o.currentTime = 0; });
+            if (!group.dataset.paused) start(group);
+          }
+        });
+      });
+      group.querySelectorAll('button.play').forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (videos.some(function (o) { return !o.paused; })) { group.dataset.paused = '1'; stop(group); }
+          else { group.dataset.paused = ''; if (videos.every(function (o) { return o.ended; })) videos.forEach(function (o) { o.currentTime = 0; }); start(group); }
+        });
+      });
+      if (seen) seen.observe(group);
+    });
+  }
+  wire(document);
+
+  // category tabs: the examples of a category are created from its <template> the first time it is opened,
+  // so nothing of a category that was never opened is downloaded
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tabs [role="tab"]'));
+  function show(tab) {
+    tabs.forEach(function (t) {
+      var on = t === tab, panel = document.getElementById(t.getAttribute('aria-controls'));
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+      if (on) {
+        var tpl = panel.querySelector('template');
+        if (tpl) { panel.appendChild(tpl.content.cloneNode(true)); tpl.parentNode.removeChild(tpl); wire(panel); }
+        panel.hidden = false;
+      } else {
+        Array.prototype.slice.call(panel.querySelectorAll('[data-sync]')).forEach(stop);
+        panel.hidden = true;
+      }
+    });
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () {
+      show(t);
+      if (window.history && history.replaceState) { try { history.replaceState(null, '', '#' + t.dataset.cat); } catch (err) {} }
+    });
+    t.addEventListener('keydown', function (e) {
+      var j = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : null;
+      if (j === null) return;
+      e.preventDefault();
+      j = (j + tabs.length) % tabs.length;
+      show(tabs[j]); tabs[j].focus();
+    });
+  });
+  var want = (window.location.hash || '').slice(1);
+  var linked = tabs.filter(function (t) { return t.dataset.cat === want; })[0];
+  if (linked) { show(linked); var results = document.getElementById('results'); if (results && results.scrollIntoView) results.scrollIntoView(); }
+})();
+</script>
+</body>
+</html>
